@@ -48,9 +48,9 @@ creation, sprint commitments, or publication.
 
 ## Agent anatomy (sketch)
 
-- **Model:** _your default fast model + when you escalate to a frontier model, and why_
-- **Tools:** _project + activity lookup (read) · past-update search · roadmap · team norms · story proposal (capped) …_
-- **Memory:** _what persists across runs (roadmap, decisions, norms) vs. purged_
+- **Model:** Claude Haiku (`claude-haiku-5-5`) handles routine drafting and independent review. Uncertain cases go to a human. A stronger model does not resolve unclear permissions or replace human judgment. Consider model escalation only when evaluations of past decisions demonstrate a specific need.
+- **Tools:** Read approved project state, activity, past updates, roadmap, and team norms. Propose a capped batch of stories for human review. Keep any write-like operation limited to the agreed Below-the-line scope. Provide no tools for publishing, creating or merging tickets, committing dates, or approving launch gates. Read access still requires authorization, especially for confidential information.
+- **Memory:** Keep approved source documents and private drafts between runs. Discard working context when each run ends. Only human-approved review lessons can become persistent input to future runs, so future context uses reviewed information. The current build rereads fixtures and saves drafts locally. Persistent lesson storage and an approval process for it are design intentions, not implemented features.
 - **Loop:** _placeholder, defined in M2 loop-spec.md_
 - **Bounds:** _placeholder, defined in M5 bounds-and-evals.md_
 - **Evals:** _placeholder, defined in M5 bounds-and-evals.md_
@@ -62,4 +62,6 @@ human approval checkpoint for drafting.
 
 ## Hardest call
 
-_Your toughest "above vs below" decision and how you resolved it. (Share this in `#cohort-channel`.)_
+Selecting relevant context was my hardest call because unfinished features can be included in a
+roadmap update and influence decisions. Blast radius settled it, so a human must approve the
+selected context.
