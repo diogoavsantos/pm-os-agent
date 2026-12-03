@@ -226,7 +226,9 @@ def run(which: str = "happy") -> None:
                         + verdict["_usage"]["completion"] * PRICE_OUT) / 1_000_000
         print(json.dumps({k: v for k, v in verdict.items() if k != "_usage"}, indent=2))
 
-        if verdict["verdict"] == "pass" and re.search(r"^\s*ESCALATE:", proposed, re.M):
+        # "ESCALATE: none ..." is the model saying no escalation is needed.
+        if verdict["verdict"] == "pass" and re.search(
+                r"^\s*ESCALATE:\s*(?!none\b|n/a\b)\S", proposed, re.M | re.I):
             banner(f"ESCALATE, Cortex asked a human to take over. Nothing posted. "
                    f"Run cost ≈ ${bounds.cost:.4f}")
             emit_deliverable(which, proposed, accepted=False,
