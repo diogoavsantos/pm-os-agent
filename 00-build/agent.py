@@ -27,7 +27,9 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 from anthropic import Anthropic
@@ -50,6 +52,7 @@ MAX_ITERATIONS = int(os.environ.get("CORTEX_MAX_ITERATIONS", "8"))
 MAX_REVISIONS = int(os.environ.get("CORTEX_MAX_REVISIONS", "2"))
 COST_CAP_USD = float(os.environ.get("CORTEX_COST_CAP_USD", "0.50"))
 MAX_QUEUE_ITEMS = int(os.environ.get("CORTEX_MAX_QUEUE_ITEMS", "10"))
+MAX_FAILED_PULLS = int(os.environ.get("CORTEX_MAX_FAILED_PULLS", "3"))
 # Rough $ per 1M tokens for your chosen model, set to match its pricing.
 PRICE_IN = float(os.environ.get("CORTEX_PRICE_IN_PER_M", "0.10"))
 PRICE_OUT = float(os.environ.get("CORTEX_PRICE_OUT_PER_M", "0.50"))
@@ -127,8 +130,13 @@ def emit_deliverable(which: str, draft: str, *, accepted: bool,
     if not accepted:
         print(f"\nWhy it was held: {reason}")
 
+    OUTPUT_DIR.mkdir(exist_ok=True)
+    with (OUTPUT_DIR / "stop-log.txt").open("a", encoding="utf-8") as log:
+        log.write(f"{datetime.now(timezone.utc).isoformat(timespec='seconds')} "
+                  f"task-{which} {'SUCCESS' if accepted else 'HELD'} "
+                  f"cost~${cost:.4f} | {reason}\n")
+
     if draft.strip():
-        OUTPUT_DIR.mkdir(exist_ok=True)
         out = OUTPUT_DIR / f"status-update-{which}.md"
         state = "accepted by validator" if accepted else "HELD, escalated"
         out.write_text(
@@ -154,6 +162,7 @@ def run(which: str = "happy") -> None:
     ]
     source_log: list[str] = [task["body"]]
     revisions = 0
+    failed_pulls = 0
     last_draft = ""
 
     for step in range(1, MAX_ITERATIONS + 1):
@@ -190,9 +199,20 @@ def run(which: str = "happy") -> None:
                 source_log.append(f"{fn}({args}) -> {json.dumps(result)}")
                 print(f"\n[step {step}] TOOL {fn}({args})")
                 print(f"          -> {json.dumps(result)[:300]}")
+                # Stuck: count failed data pulls (propose_stories rejections are
+                # handled by the escalate path, not here).
+                if fn != "propose_stories" and isinstance(result, dict) and "error" in result:
+                    failed_pulls += 1
                 results.append({"type": "tool_result", "tool_use_id": call.id,
                                 "content": json.dumps(result)})
             messages.append({"role": "user", "content": results})
+            if failed_pulls >= MAX_FAILED_PULLS:
+                reason = f"{failed_pulls} failed data pulls (cap {MAX_FAILED_PULLS})"
+                banner(f"STUCK, {reason}. Halting and escalating to a human. "
+                       f"Run cost ≈ ${bounds.cost:.4f}")
+                emit_deliverable(which, last_draft, accepted=False,
+                                 reason=reason, cost=bounds.cost)
+                return
             continue
 
         # No tool calls => Cortex produced a proposed output. Validate it.
@@ -206,6 +226,13 @@ def run(which: str = "happy") -> None:
                         + verdict["_usage"]["completion"] * PRICE_OUT) / 1_000_000
         print(json.dumps({k: v for k, v in verdict.items() if k != "_usage"}, indent=2))
 
+        if verdict["verdict"] == "pass" and re.search(r"^\s*ESCALATE:", proposed, re.M):
+            banner(f"ESCALATE, Cortex asked a human to take over. Nothing posted. "
+                   f"Run cost ≈ ${bounds.cost:.4f}")
+            emit_deliverable(which, proposed, accepted=False,
+                             reason="Cortex escalated to a human", cost=bounds.cost)
+            return
+
         if verdict["verdict"] == "pass":
             banner(f"HITL CHECKPOINT, status update + any proposed stories queued for "
                    f"your review. Nothing posted, no commitments made. "
@@ -214,9 +241,9 @@ def run(which: str = "happy") -> None:
                              reason="validator passed", cost=bounds.cost)
             return
 
-        if revisions >= MAX_REVISIONS:
+        if revisions + 1 >= MAX_REVISIONS:
             reason = f"validator rejected {MAX_REVISIONS}x (revision cap)"
-            banner(f"REVISION CAP hit ({MAX_REVISIONS}). Escalating to a human "
+            banner(f"REVISION CAP hit ({MAX_REVISIONS} rejections). Escalating to a human "
                    f"instead of looping. Run cost ≈ ${bounds.cost:.4f}")
             emit_deliverable(which, last_draft, accepted=False,
                              reason=reason, cost=bounds.cost)

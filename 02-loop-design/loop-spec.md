@@ -9,37 +9,43 @@
 
 ## 1. Trigger & loop type
 
-**Chosen type:** _heartbeat · cron · hook · goal_
+**Chosen type:** hook (primary) + cron (backup)
 
-_Why this type? (e.g. a Monday-morning cron that assembles the weekly update, plus a hook on a new PRD to propose stories.)_
+**Hook:** fires when a user gives Cortex a direction or task, at any time.
+
+**Cron:** fires every Monday at 9:00am. It runs the weekly update regardless of whether a human asked.
+
+**Ruled out:**
+- Heartbeat: nothing needs constant polling, and it would waste runs.
+- Goal: one pass ends at a human checkpoint, so no iterate-until-validated loop is needed yet.
+
+**Dedupe:** by task/message ID, so the same task never gets two drafts. The weekly cron skips any week that already has a draft.
 
 ## 2. Goal / definition of done
 
-_What outcome is this loop responsible for? For a goal loop, what validation says "done"? (e.g. a status update grounded in real activity, queued for review, nothing posted.)_
+A status update draft is written from real pulled data, and any proposed stories are queued for approval. The critic has passed it. Cortex never publishes or sends.
 
 ## 3. Stop conditions
 
 | Condition | What it looks like | What happens |
 |---|---|---|
-| **Success** | _…_ | _…_ |
-| **Stuck / give up** | _…_ | _escalate / log / halt_ |
-| **Escalate to human** | _…_ | _HITL checkpoint (from agent-line-map)_ |
+| **Success** | The critic returns `pass`. | Cortex saves the draft, queues the stories, and stops at the human checkpoint. |
+| **Stuck / give up** | A data pull fails 3 times, the critic rejects 2 times in a row, 8 iterations pass without a pass, or the cost reaches $0.50. | Stop the run and log the reason. |
+| **Escalate to human** | An item is confidential or embargoed, the task needs a public ship or GA date commitment, or a story batch is over the cap of 10. | Cortex stops and asks a human (HITL checkpoint from the agent line map). |
 
 ## 4. State
 
-_What persists across iterations, and what's the scope? (e.g. per-project context and last week's update; no cross-project confidential leakage.)_
+Within a run: message history, source log, revision count and running cost. Across runs: only the IDs of tasks already processed (for dedupe) and approved past updates. Scope is per project, with no cross-project confidential leakage. Working context is discarded after each run.
 
 ## 5. The five things a loop can lean on
 
-_`state` is always-on. `connectors` only if you already have one wired (e.g. a Jira key or Google MCP), otherwise just note it as a plan. `skills`, `subagents`, `work tree` scale with autonomy; "not needed yet, because…" is a valid answer._
-
 | Component | For Cortex |
 |---|---|
-| **Work tree** (isolated workspace per run, a git worktree) | _…_ |
-| **Skills** (reusable capabilities) | _…_ |
-| **Plugins / connectors** (tools & access, optional if you don't have one yet) | _…_ |
-| **Subagents** (independent check when the loop can't grade itself) | _placeholder → M3 orchestration-map.md_ |
-| **State tracking** | _…_ |
+| **Work tree** (isolated workspace per run, a git worktree) | Not needed yet, because Cortex only reads and drafts and never edits shared files. Runs are not parallel. |
+| **Skills** (reusable capabilities) | Not needed yet, because one drafting prompt covers the task. Revisit if the update format needs to be reused across projects. |
+| **Plugins / connectors** (tools & access, optional if you don't have one yet) | Plan: swap the fixtures for Jira (project, activity, stories) and Drive or Gmail later. Today the read tools use dummy files in `fixtures/`, and `propose_stories` only queues for approval. |
+| **Subagents** (independent check when the loop can't grade itself) | The critic already acts as an independent check. Full design is a placeholder → M3 `orchestration-map.md`. |
+| **State tracking** | See §4. |
 
 > Context plan (M4) and the hand-off to bounds & evals (M5) come in later modules, you'll add them to their own deliverables then, not here.
 
