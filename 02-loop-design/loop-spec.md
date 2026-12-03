@@ -51,4 +51,13 @@ Within a run: message history, source log, revision count and running cost. Acro
 
 ## Link to live loop
 
-_[path to your agent in `00-build/`]_
+`00-build/agent.py` is the live loop. Its exits match §3:
+- Success: critic `pass` stops at the human checkpoint.
+- Stuck: `MAX_FAILED_PULLS` (3), `MAX_REVISIONS` (2 rejections), `MAX_ITERATIONS` (8), `COST_CAP_USD` ($0.50). Each stop prints its reason and appends a line to `run-output/stop-log.txt`.
+- Escalate: an `ESCALATE:` output prints an escalation banner and is saved as a held draft.
+
+Dedupe by task ID (§1) and the Monday 9:00am cron are design only. They are not built yet.
+
+Run it from `00-build/`:
+- `python agent.py` for the happy path
+- `python agent.py missing-data` for the escalate path
