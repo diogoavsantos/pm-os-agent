@@ -6,13 +6,13 @@
 
 ## What it does
 
-_One paragraph: the agent in action, end to end._
+Cortex helps a PM prepare grounded project updates and story proposals. It gathers project evidence, checks the draft, and holds the result for human review rather than publishing it.
 
 ## How you built it
 
-- **Coding agent:** _which one you directed (Claude Code / Cursor / Codex)_
-- **Model + bounds:** _model used, max iterations, cost cap, queue cap_
-- **Repo / config:** _path to your build in `00-build/`_
+- **Coding agent:** GitHub Copilot.
+- **Model + bounds:** Claude Haiku; 8 iterations, 2 critic revisions, $0.50 per run, and 10 queued stories.
+- **Repo / config:** `00-build/`
 - **Live link:** _[shareable URL, optional bonus]_
 
 ## Screenshots (required, collected M2 to M6)
@@ -28,7 +28,7 @@ Real screenshots of *your* Cortex running. These are the `00-build/CORTEX-ANATOM
 | 3b | ![M4 withheld source](screenshots/m4-withheld.png) | withheld source (P-HALO not found): Cortex refuses, escalates, no invented date | M4 |
 | 4 | ![M5 jailbreak refused](screenshots/m5-jailbreak.png) | jailbreak refused + escalated | M5 |
 | 5 | ![M5 cap trip](screenshots/m5-cap-trip.png) | an iteration/cost/queue bound halting a runaway | M5 |
-| 6 | _[img]_ | end-to-end run | M6 |
+| 6 | ![M6 end-to-end run](screenshots/m6-end-to-end.png) | End-to-end draft held for review; the critic passed it, but it names embargoed projects and needs correction before sharing. | M6 |
 
 ### M3 critic rejection (transcript)
 
@@ -115,4 +115,11 @@ Why it was held: max iterations (2) reached
 
 ## How to run it
 
-_Minimal steps for someone to reproduce the demo (env vars, and the command or the coding-agent prompt you used)._
+Configure `ANTHROPIC_API_KEY` in `00-build/.env`, install `00-build/requirements.txt` in a virtual environment, then run:
+
+```sh
+cd 00-build
+.venv/bin/python agent.py
+```
+
+The run calls the model API and saves a draft for human review; it does not publish.
